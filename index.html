@@ -41,6 +41,7 @@ th{background:var(--hd);color:#fff}tr:nth-child(2) td{background:rgba(255,193,37
 body:not(.admin) .pw,body:not(.admin) button[data-a],body:not(.admin) .pwb>section:first-child{display:none}
 .pt input{width:46px;text-align:center;padding:6px 2px}.pt :disabled,:disabled.pt{opacity:1;border-color:transparent}[data-v=p]::before{content:'📋'}
 #intro>*{animation:rise .7s ease both}#intro>:nth-child(2){animation-delay:.15s}#intro>:nth-child(3){animation-delay:.3s}#intro>div{text-shadow:0 4px 18px rgba(0,0,0,.5)}#ilogo{border-radius:50%;box-shadow:0 0 45px rgba(134,247,174,.55)}@keyframes rise{from{opacity:0;transform:translateY(24px)}}@media(prefers-reduced-motion:reduce){#intro>*{animation:none}}
+.pw{display:none!important}
 </style><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -195,10 +196,8 @@ function render(){
   h+='</div>';
  }
  $('#app').innerHTML=h;
- document.querySelectorAll('.pwb').forEach(x=>{
-  x.querySelectorAll('input:not(.pw),select,button[data-a]:not([data-a$="del"])').forEach(el=>el.disabled=true);
-  x.querySelector('.pw').insertAdjacentHTML('afterend',' <button data-a="unlock">Unlock</button> ');
- });
+ if(!document.body.classList.contains('admin'))document.querySelectorAll('.pwb').forEach(x=>x.querySelectorAll('input,select,button[data-a]').forEach(el=>el.disabled=true));
+
 }
 async function save(next){
  if(!ready){$('#st').textContent='Please wait, data is loading.';return}
@@ -211,11 +210,8 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.v){view=b.dataset.v;render();return}
  const a=b.dataset.a;
- let pw=b.closest('.pwb')?.querySelector('.pw');
- if(a==='del'||a==='mdel'||a==='adel'){pw=b.previousElementSibling?.classList.contains('dpw')?b.previousElementSibling:null;
-  if(!pw){b.insertAdjacentHTML('beforebegin','<input class="dpw" type="password" placeholder="Password" size="9">');b.textContent='Confirm';return}}
- if(!pw||pw.value.trim().toLowerCase()!=='cheyyan'){$('#st').textContent='Wrong password.';return}
- if(a==='unlock'){b.closest('.pwb').querySelectorAll('[disabled]').forEach(el=>el.disabled=false);pw.hidden=true;b.remove();$('#st').textContent='Unlocked ✓';return}
+ if(!document.body.classList.contains('admin'))return;
+ if((a==='del'||a==='mdel'||a==='adel')&&b.textContent!=='Sure?'){b.textContent='Sure?';return}
  const n=structuredClone(S);
  if(a==='save'){const box=b.closest('[data-k]'),k=box.dataset.k,v=[...box.querySelectorAll('.g')].map(i=>i.value),s=[...box.querySelectorAll('.s')].map(i=>i.value.trim());
   const empty=v.every(x=>x==='');
