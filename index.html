@@ -42,6 +42,7 @@ body:not(.admin) .pw,body:not(.admin) button[data-a],body:not(.admin) .pwb>secti
 .pt input{width:46px;text-align:center;padding:6px 2px}.pt :disabled,:disabled.pt{opacity:1;border-color:transparent}[data-v=p]::before{content:'📋'}
 #intro>*{animation:rise .7s ease both}#intro>:nth-child(2){animation-delay:.15s}#intro>:nth-child(3){animation-delay:.3s}#intro>div{text-shadow:0 4px 18px rgba(0,0,0,.5)}#ilogo{border-radius:50%;box-shadow:0 0 45px rgba(134,247,174,.55)}@keyframes rise{from{opacity:0;transform:translateY(24px)}}@media(prefers-reduced-motion:reduce){#intro>*{animation:none}}
 .pw{display:none!important}
+.pt .en{width:100%;min-width:90px;text-align:left}
 </style><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -83,7 +84,7 @@ const DEF=(()=>{const o={},add=(list,cat,p)=>list.forEach(e=>o[e]={cat,p});
  add(['Tug of War'],'G, B',[20,15,10]);add(['March Past'],'C',[20,15,10]);add(['Chess'],'C',[5,3,1]);add(['PES','Push Ups'],'B',[5,3,1]);add(['Plank','Arm Wrestling'],'G, B',[5,3,1]);
  add(['Football','Cricket'],'B',[25,20,15]);add(['Swimming','Swimming - Backstroke'],'B',[5,3,1]);add(['Marathon'],'',[10,7,5]);return o})();
 const pv=e=>(S.pts&&S.pts[e])||(DEF[e]?DEF[e].p:[0,0,0]),km=()=>S.km??2;
-let S={pts:{},km:2,games:[],m:{},sc:{},mar:[],ath:[],cm:{},cf:null,final:null},view='o',ref=null,ready=false;
+let S={nm:{},ko:{f:{},c:{}},cp:null,pts:{},km:2,games:[],m:{},sc:{},mar:[],ath:[],cm:{},cf:null,final:null},view='o',ref=null,ready=false;
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const tm=t=>`<span class="d" style="background:${C[t]||'#888'}"></span>${esc(t)}`;
 function league(){
@@ -94,10 +95,31 @@ function league(){
  return Object.values(r).sort((a,b)=>b.pts-a.pts||(b.gf-b.ga)-(a.gf-a.ga)||b.gf-a.gf);
 }
 const done=()=>Object.keys(S.m).length===6;
-function result(){
- if(!done())return null;const L=league(),f=S.final;
- if(!f||!f.w||f.a!==L[0].t||f.b!==L[1].t)return null;
- return [f.w,f.w===f.a?f.b:f.a,L[2].t];
+const nx=k=>esc(S.nm[k]||k);
+const lose=m=>m.w===m.a?m.b:m.a;
+function ko(sp){
+ let p1=null,p2=null;
+ if(sp==='f'){if(done()){const L=league();p1=[L[0].t,L[3].t];p2=[L[1].t,L[2].t]}}
+ else if(S.cp){p1=S.cp;p2=T.filter(t=>!S.cp.includes(t))}
+ const get=(k,p)=>{const m=S.ko[sp][k];return p&&m&&m.a===p[0]&&m.b===p[1]?m:null};
+ const s1=get('s1',p1),s2=get('s2',p2),ok=s1&&s1.w&&s2&&s2.w;
+ const p3=ok?[lose(s1),lose(s2)]:null,p4=ok?[s1.w,s2.w]:null;
+ return [['s1','Semi Final 1',p1,s1],['s2','Semi Final 2',p2,s2],['lf','Losers Final (3rd place)',p3,get('lf',p3)],['fn','Final',p4,get('fn',p4)]];
+}
+function res(sp){const r=ko(sp),lf=r[2][3],fn=r[3][3];return lf&&lf.w&&fn&&fn.w?[fn.w,lose(fn),lf.w]:null}
+const result=()=>res('f'),cres=()=>res('c');
+function koView(sp,game){
+ let h='';
+ ko(sp).forEach(([k,title,p,m])=>{h+=`<section><h2>${title}</h2>`;
+  if(!p)h+=`<small>${k[0]==='s'?(sp==='f'?'Teams appear after all 6 league matches.':'Organiser has not chosen the teams yet.'):'Teams appear after both semi finals.'}</small>`;
+  else{h+=sp==='f'?card('ko-'+k,p[0],p[1],m&&m.s,m&&[m.sa,m.sb]):ccard(k,p[0],p[1],m&&m.s);
+   const level=m&&(sp==='f'?m.s[0]===m.s[1]:+m.s[0][0]===+m.s[1][0]);
+   if(level)h+=`<p>Level scores. Select the winner:</p><div class="row pwb">${p.map(t=>`<button data-a="kwin" data-sp="${sp}" data-k="${k}" data-t="${t}">${t}</button>`).join('')}</div>`;
+   if(m&&m.w)h+=`<p>Winner: ${tm(m.w)}</p>`}
+  h+='</section>'});
+ const r=res(sp);
+ if(r)h+=`<section><h2>Result</h2><p>🏆 ${tm(r[0])} +${pv(game)[0]}<br>🥈 ${tm(r[1])} +${pv(game)[1]}<br>🥉 ${tm(r[2])} +${pv(game)[2]}</p></section>`;
+ return h;
 }
 function card(k,a,b,s,n){
  const num=(v,t)=>`<input class="g" type="number" min="0" value="${v??''}" aria-label="${t} goals">`;
@@ -107,24 +129,10 @@ function card(k,a,b,s,n){
 function scorers(){
  const c={},add=(t,str)=>String(str||'').split(',').map(x=>x.trim()).filter(Boolean).forEach(x=>{const k=t+'|'+x.toLowerCase();(c[k]=c[k]||{n:x,t,g:0}).g++});
  F.flat().forEach(([a,b])=>{const k=a+'-'+b,s=S.sc[k];if(s&&S.m[k]){add(T[a],s[0]);add(T[b],s[1])}});
- const f=S.final,L=league();
- if(done()&&f&&f.a===L[0].t&&f.b===L[1].t){add(f.a,f.sa);add(f.b,f.sb)}
+ ko('f').forEach(([k,t,p,m])=>{if(m){add(m.a,m.sa);add(m.b,m.sb)}});
  return Object.values(c).sort((x,y)=>y.g-x.g||x.n.localeCompare(y.n));
 }
 const ov=o=>{const[a,b='0']=String(o).split('.');return +a+(+b)/6};
-function cl(){
- const r=Object.fromEntries(T.map(t=>[t,{t,p:0,w:0,l:0,d:0,pts:0,rf:0,of:0,ra:0,oa:0}]));
- F.flat().forEach(([a,b])=>{const s=S.cm[a+'-'+b];if(!s)return;
-  [[a,s[0],s[1]],[b,s[1],s[0]]].forEach(([i,x,y])=>{const o=r[T[i]];o.p++;o.rf+=+x[0];o.of+=ov(x[2]);o.ra+=+y[0];o.oa+=ov(y[2]);
-   if(+x[0]>+y[0]){o.w++;o.pts+=2}else if(+x[0]<+y[0])o.l++;else{o.d++;o.pts++}})});
- Object.values(r).forEach(o=>o.nrr=(o.of?o.rf/o.of:0)-(o.oa?o.ra/o.oa:0));
- return Object.values(r).sort((a,b)=>b.pts-a.pts||b.nrr-a.nrr);
-}
-function cres(){
- if(Object.keys(S.cm).length<6)return null;const L=cl(),f=S.cf;
- if(!f||!f.w||f.a!==L[0].t||f.b!==L[1].t)return null;
- return [f.w,f.w===f.a?f.b:f.a,L[2].t];
-}
 function ccard(k,a,b,s){
  const side=(t,i)=>{const v=s?s[i]:['','',''];return `<div class="row ci"><span style="flex:1">${tm(t)}</span>${['Runs','Wkts','Overs'].map((l,j)=>`<input type="number" min="0" step="${j===2?0.1:1}" value="${v[j]}" placeholder="${l}" aria-label="${t} ${l}">`).join('')}</div>`};
  return `<div data-k="${k}" class="mx pwb">${side(a,0)}${side(b,1)}<div class="row"><input class="pw" type="password" placeholder="Password"><button data-a="csave">Save</button></div></div>`;
@@ -143,7 +151,7 @@ function render(){
   const G=['Marathon','Cricket','Football','Swimming','Athletics','Indoor Games'],fr=result();
   const pt=(r,t,g)=>r.indexOf(t)<0?0:pv(g||'Football')[r.indexOf(t)];
   const R=T.map(t=>{const c=G.map(g=>g==='Football'?(fr?pt(fr,t,'Football'):0):g==='Athletics'?apt(t):g==='Swimming'?spt(t):g==='Indoor Games'?ipt(t):S.games.filter(x=>x.n===g).reduce((s,x)=>s+pt(x.r,t),0)+(g==='Marathon'?S.mar.filter(m=>m.t===t).reduce((s,m)=>s+(m.k==='3km'?km():pv('Marathon')[m.k-1]||0),0):0)+(g==='Cricket'&&cres()?pt(cres(),t,'Cricket'):0));return{t,c,pts:c.reduce((s,x)=>s+x,0)}}).sort((a,b)=>b.pts-a.pts);
-  h=`<section><h2>Overall Table</h2><table class="ov"><tr><th>#</th><th>Team</th>${G.map((g,j)=>`<th class="ic" title="${g}" aria-label="${g}">${['🏃','🏏','⚽','🏊','🥇','♟️'][j]}</th>`).join('')}<th>Total</th></tr>${R.map((o,i)=>`<tr><td>${i+1}</td><td>${tm(o.t)}</td>${o.c.map(x=>`<td>${x}</td>`).join('')}<td><b>${o.pts}</b></td></tr>`).join('')}</table><div class="key">${['🏃 Marathon','🏏 Cricket','⚽ Football','🏊 Swimming','🥇 Athletics','♟️ Indoor Games'].map(x=>`<span>${x}</span>`).join('')}</div></section>`;
+  h=`<section><h2>Overall Table</h2><table class="ov"><tr><th>#</th><th>Team</th>${G.map((g,j)=>`<th class="ic" title="${g}" aria-label="${g}">${['🏃','🏏','⚽','🏊','🥇','♟️'][j]}</th>`).join('')}<th>Total</th></tr>${R.map((o,i)=>`<tr><td>${i+1}</td><td>${tm(o.t)}</td>${o.c.map(x=>`<td>${x}</td>`).join('')}<td><b>${o.pts}</b></td></tr>`).join('')}</table><div class="key">${['🏃 '+nx('Marathon'),'🏏 '+nx('Cricket'),'⚽ '+nx('Football'),'🏊 Swimming','🥇 Athletics','♟️ Indoor Games'].map(x=>`<span>${x}</span>`).join('')}</div></section>`;
  }else if(view==='m'){
   const del=i=>`<button data-a="mdel" data-i="${i}">Delete</button>`,who=m=>`<span style="flex:1"><b>${esc(m.n)}</b><br>${m.t?tm(m.t):'<small>No team</small>'}</span>`;
   h='<div class="pwb"><section><h2>Add Participant</h2><div class="row"><input class="pw" type="password" placeholder="Password"></div><div class="row"><input id="mn" placeholder="Participant name" maxlength="40" style="flex:1"></div><div class="row">'+sel('mt','Team (optional)')+'<select id="mk"><option value="">Category</option><option value="1">1st</option><option value="2">2nd</option><option value="3">3rd</option><option value="3km">3 km completed</option><option value="1.1km">1.1 km completed</option></select></div><button data-a="madd">Add</button></section><section><h2>Winners</h2>';
@@ -152,50 +160,37 @@ function render(){
   [['3km',`3 km completed (+${km()} points each)`],['1.1km','1.1 km completed']].forEach(([k,l])=>{const rows=S.mar.map((m,i)=>m.k===k?`<div class="row">${who(m)}${del(i)}</div>`:'').filter(Boolean);h+=`<section><h2>${l} — ${rows.length}</h2>${rows.join('')||'<small>No participants yet.</small>'}</section>`});
   h+='</div>';
  }else if(view==='c'){
-  const L=cl();
-  h=`<section><h2>Cricket Points Table</h2><table><tr><th>#</th><th>Team</th><th>M</th><th>W</th><th>L</th><th>NRR</th><th>Pts</th></tr>${L.map((o,i)=>`<tr><td>${i+1}</td><td>${tm(o.t)}</td><td>${o.p}</td><td>${o.w}</td><td>${o.l}</td><td>${o.nrr>=0?'+':''}${o.nrr.toFixed(3)}</td><td><b>${o.pts}</b></td></tr>`).join('')}</table></section>`;
-  F.forEach((rd,n)=>{h+=`<section><h2>Round ${n+1}</h2>${rd.map(([a,b])=>ccard(a+'-'+b,T[a],T[b],S.cm[a+'-'+b])).join('')}</section>`});
-  h+='<section><h2>Final</h2>';
-  if(Object.keys(S.cm).length<6)h+='<small>Finalists appear after all 6 league matches.</small>';
-  else{const[a,b]=L,r=cres(),f=S.cf&&S.cf.a===a.t&&S.cf.b===b.t?S.cf:null;
-   h+=ccard('final',a.t,b.t,f&&f.s);
-   if(f&&+f.s[0][0]===+f.s[1][0])h+=`<p>Tie! Select the winner:</p><div class="row pwb"><input class="pw" type="password" placeholder="Password"><button data-a="cwin" data-t="${a.t}">${a.t}</button><button data-a="cwin" data-t="${b.t}">${b.t}</button></div>`;
-   if(r)h+=`<p>🏆 ${tm(r[0])} +${pv('Cricket')[0]}<br>🥈 ${tm(r[1])} +${pv('Cricket')[1]}<br>🥉 ${tm(r[2])} +${pv('Cricket')[2]}</p>`}
-  h+='</section>';
+  const opts=i=>T.map(t=>`<option${S.cp&&S.cp[i]===t?' selected':''}>${t}</option>`).join('');
+  h=`<div class="pwb"><section><h2>Semi Final 1 teams</h2><div class="row"><select id="c1">${opts(0)}</select><select id="c2">${opts(1)}</select><button data-a="cpsave">Set</button></div><small>The other two teams play Semi Final 2.</small></section></div><h2>${nx('Cricket')}</h2>`+koView('c','Cricket');
  }else if(view==='f'){
   const L=league();
-  h=`<section><h2>Football Points Table</h2><table><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr>${L.map((o,i)=>`<tr><td>${i+1}</td><td>${tm(o.t)}</td><td>${o.p}</td><td>${o.w}</td><td>${o.d}</td><td>${o.l}</td><td>${o.gf-o.ga}</td><td><b>${o.pts}</b></td></tr>`).join('')}</table></section>`;
+  h=`<section><h2>${nx('Football')} Points Table</h2><table><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr>${L.map((o,i)=>`<tr><td>${i+1}</td><td>${tm(o.t)}</td><td>${o.p}</td><td>${o.w}</td><td>${o.d}</td><td>${o.l}</td><td>${o.gf-o.ga}</td><td><b>${o.pts}</b></td></tr>`).join('')}</table></section>`;
   F.forEach((rd,n)=>{h+=`<section><h2>Round ${n+1}</h2>${rd.map(([a,b])=>{const k=a+'-'+b;return card(k,T[a],T[b],S.m[k],S.sc[k])}).join('')}</section>`});
-  h+='<section><h2>Final</h2>';
-  if(!done())h+='<small>Finalists appear after all 6 league matches.</small>';
-  else{const[a,b]=L,r=result(),f=S.final&&S.final.a===a.t&&S.final.b===b.t?S.final:{};
-   h+=card('final',a.t,b.t,f.s,[f.sa,f.sb]);
-   if(f.s&&f.s[0]===f.s[1])h+=`<p>Draw! Penalty winner:</p><div class="row pwb"><input class="pw" type="password" placeholder="Password"><button data-a="win" data-t="${a.t}">${a.t}</button><button data-a="win" data-t="${b.t}">${b.t}</button></div>`;
-   if(r)h+=`<p>🏆 ${tm(r[0])} +${pv('Football')[0]}<br>🥈 ${tm(r[1])} +${pv('Football')[1]}<br>🥉 ${tm(r[2])} +${pv('Football')[2]}</p>`}
-  h+='</section>';
+  h+=koView('f','Football');
   const sc=scorers();
   h+=`<section><h2>⚽ Top Scorers</h2>${sc.length?`<table><tr><th>#</th><th>Player</th><th>Team</th><th>Goals</th></tr>${sc.map((o,i)=>`<tr><td>${i+1}</td><td>${esc(o.n)}</td><td>${tm(o.t)}</td><td><b>${o.g}</b></td></tr>`).join('')}</table>`:'<small>No goals yet.</small>'}</section>`;
  }else if(view==='p'){
   const num=(v,l)=>`<input type="number" min="0" max="999" value="${v}" aria-label="${l}">`;
-  h=`<div class="pwb"><section><h2>Edit Points</h2><div class="row"><input class="pw" type="password" placeholder="Password"><button data-a="psave">Save points</button></div></section><section><h2>Event Points</h2><table class="pt"><tr><th>Event</th><th>🥇</th><th>🥈</th><th>🥉</th></tr>${Object.entries(DEF).map(([e,d])=>`<tr data-e="${e}"><td style="text-align:left">${e}${d.cat?` <small>(${d.cat})</small>`:''}</td>${pv(e).map((v,i)=>`<td>${num(v,e+' place '+(i+1))}</td>`).join('')}</tr>`).join('')}</table><small>G = Girls, B = Boys, C = Common</small></section><section><h2>Marathon 3 km</h2><div class="row"><span style="flex:1">Points per participant</span><span class="pt">${num(km(),'3 km points')}</span></div><button data-a="psave">Save points</button></section><section><h2>League Points</h2><table><tr><th>Game</th><th>Win</th><th>Tie/Draw</th><th>Loss</th></tr><tr><td>Football</td><td>3</td><td>1</td><td>0</td></tr><tr><td>Cricket</td><td>2</td><td>1</td><td>0</td></tr></table></section></div>`;
+  h=`<div class="pwb"><section><h2>Edit Names and Points</h2><div class="row"><input class="pw" type="password" placeholder="Password"><button data-a="psave">Save</button></div></section><section><h2>Event Points</h2><table class="pt"><tr><th>Event</th><th>🥇</th><th>🥈</th><th>🥉</th></tr>${Object.entries(DEF).map(([e,d])=>`<tr data-e="${e}"><td style="text-align:left"><input class="en" value="${nx(e)}" maxlength="30" aria-label="${e} name">${d.cat?` <small>(${d.cat})</small>`:''}</td>${pv(e).map((v,i)=>`<td>${num(v,e+' place '+(i+1))}</td>`).join('')}</tr>`).join('')}</table><small>G = Girls, B = Boys, C = Common</small></section><section><h2>Marathon 3 km</h2><div class="row"><span style="flex:1">Points per participant</span><span class="pt">${num(km(),'3 km points')}</span></div><button data-a="psave">Save</button></section><section><h2>League Points</h2><table><tr><th>Game</th><th>Win</th><th>Tie/Draw</th><th>Loss</th></tr><tr><td>Football</td><td>3</td><td>1</td><td>0</td></tr><tr><td>Cricket</td><td>2</td><td>1</td><td>0</td></tr></table></section></div>`;
  }else if(view==='i'){
   const op=(l,o)=>`<option value="">${l}</option>`+o.map(([v,x])=>`<option value="${v}">${x}</option>`).join('');
-  h=`<div class="pwb"><section><h2>Add Indoor Result</h2><div class="row"><input class="pw" type="password" placeholder="Password"></div><div class="row"><select id="ie">${op('Event',IN.flatMap(([e,gs])=>gs.map(g=>[e+'|'+g,(e+' '+g).trim()])))}</select><select id="im">${op('Place',[['1','1st'],['2','2nd'],['3','3rd']])}</select></div><div class="row"><input id="in" placeholder="Participant name" maxlength="40" style="flex:1">${sel('it','Team')}</div><button data-a="iadd">Add</button></section>`;
-  IN.forEach(([e,gs])=>{h+=`<section><h2>${e}</h2><div class="cols">${gs.map(g=>`<div><b>${e} ${g}</b>${['1','2','3'].map(m=>{const i=S.ath.findIndex(x=>x.e===e&&x.g===g&&x.m===m),x=S.ath[i];return `<div class="slot">${MD[m]} ${x?`${esc(x.n)}<br>${tm(x.t)} <button data-a="adel" data-i="${i}">Delete</button>`:'—'}</div>`}).join('')}</div>`).join('')}</div></section>`});
+  h=`<div class="pwb"><section><h2>Add Indoor Result</h2><div class="row"><input class="pw" type="password" placeholder="Password"></div><div class="row"><select id="ie">${op('Event',IN.flatMap(([e,gs])=>gs.map(g=>[e+'|'+g,(nx(e)+' '+g).trim()])))}</select><select id="im">${op('Place',[['1','1st'],['2','2nd'],['3','3rd']])}</select></div><div class="row"><input id="in" placeholder="Participant name" maxlength="40" style="flex:1">${sel('it','Team')}</div><button data-a="iadd">Add</button></section>`;
+  IN.forEach(([e,gs])=>{h+=`<section><h2>${nx(e)}</h2><div class="cols">${gs.map(g=>`<div><b>${nx(e)} ${g}</b>${['1','2','3'].map(m=>{const i=S.ath.findIndex(x=>x.e===e&&x.g===g&&x.m===m),x=S.ath[i];return `<div class="slot">${MD[m]} ${x?`${esc(x.n)}<br>${tm(x.t)} <button data-a="adel" data-i="${i}">Delete</button>`:'—'}</div>`}).join('')}</div>`).join('')}</div></section>`});
   h+='</div>';
  }else if(view==='s'){
   const op=(l,o)=>`<option value="">${l}</option>`+o.map(([v,x])=>`<option value="${v}">${x}</option>`).join('');
-  h=`<div class="pwb"><section><h2>Add Swimming Result</h2><div class="row"><input class="pw" type="password" placeholder="Password"></div><div class="row"><select id="se">${op('Event',SW.map(x=>[x,x]))}</select><select id="sm">${op('Place',[['1','1st'],['2','2nd'],['3','3rd']])}</select></div><div class="row"><input id="sn" placeholder="Participant name" maxlength="40" style="flex:1">${sel('st2','Team')}</div><button data-a="sadd">Add</button></section>`;
-  SW.forEach(e=>{h+=`<section><h2>${e}</h2>${['1','2','3'].map(m=>{const i=S.ath.findIndex(x=>x.e===e&&x.m===m),x=S.ath[i];return `<div class="row"><span>${MD[m]}</span><span style="flex:1">${x?`${esc(x.n)}<br>${tm(x.t)}`:'—'}</span>${x?`<button data-a="adel" data-i="${i}">Delete</button>`:''}</div>`}).join('')}</section>`});
+  h=`<div class="pwb"><section><h2>Add Swimming Result</h2><div class="row"><input class="pw" type="password" placeholder="Password"></div><div class="row"><select id="se">${op('Event',SW.map(x=>[x,nx(x)]))}</select><select id="sm">${op('Place',[['1','1st'],['2','2nd'],['3','3rd']])}</select></div><div class="row"><input id="sn" placeholder="Participant name" maxlength="40" style="flex:1">${sel('st2','Team')}</div><button data-a="sadd">Add</button></section>`;
+  SW.forEach(e=>{h+=`<section><h2>${nx(e)}</h2>${['1','2','3'].map(m=>{const i=S.ath.findIndex(x=>x.e===e&&x.m===m),x=S.ath[i];return `<div class="row"><span>${MD[m]}</span><span style="flex:1">${x?`${esc(x.n)}<br>${tm(x.t)}`:'—'}</span>${x?`<button data-a="adel" data-i="${i}">Delete</button>`:''}</div>`}).join('')}</section>`});
   h+='</div>';
  }else{
   const opt=(l,o)=>`<option value="">${l}</option>`+o.map(([v,x])=>`<option value="${v}">${x}</option>`).join('');
-  h=`<div class="pwb"><section><h2>Add Athletics Result</h2><div class="row"><input class="pw" type="password" placeholder="Password"></div><div class="row"><select id="ae">${opt('Event',EV.map(x=>[x,x]))}</select><select id="ag">${opt('Boys / Girls',[['Boys','Boys'],['Girls','Girls']])}</select><select id="am">${opt('Medal',Object.entries(MD))}</select></div><div class="row"><input id="an" placeholder="Name (optional for team events)" maxlength="40" style="flex:1">${sel('at','Team')}</div><button data-a="aadd">Add</button></section>`;
+  h=`<div class="pwb"><section><h2>Add Athletics Result</h2><div class="row"><input class="pw" type="password" placeholder="Password"></div><div class="row"><select id="ae">${opt('Event',EV.map(x=>[x,nx(x)]))}</select><select id="ag">${opt('Boys / Girls',[['Boys','Boys'],['Girls','Girls']])}</select><select id="am">${opt('Medal',Object.entries(MD))}</select></div><div class="row"><input id="an" placeholder="Name (optional for team events)" maxlength="40" style="flex:1">${sel('at','Team')}</div><button data-a="aadd">Add</button></section>`;
   h+=`<section><h2>Athletics Points</h2><table><tr><th>#</th><th>Team</th><th>Points</th></tr>${[...T].sort((x,y)=>apt(y)-apt(x)).map((t,i)=>`<tr><td>${i+1}</td><td>${tm(t)}</td><td><b>${apt(t)}</b></td></tr>`).join('')}</table></section>`;
-  EV.forEach(e=>{h+=`<section><h2>${e}</h2><div class="cols">${(e===MARCH?['']:['Boys','Girls']).map(g=>`<div><b>${e} ${g}</b>${['1','2','3'].map(m=>{const i=S.ath.findIndex(x=>x.e===e&&x.g===g&&x.m===m),x=S.ath[i];return `<div class="slot">${MD[m]} ${x?`${x.n?esc(x.n)+'<br>':''}${tm(x.t)} <button data-a="adel" data-i="${i}">Delete</button>`:'—'}</div>`}).join('')}</div>`).join('')}</div></section>`});
+  EV.forEach(e=>{h+=`<section><h2>${nx(e)}</h2><div class="cols">${(e===MARCH?['']:['Boys','Girls']).map(g=>`<div><b>${nx(e)} ${g}</b>${['1','2','3'].map(m=>{const i=S.ath.findIndex(x=>x.e===e&&x.g===g&&x.m===m),x=S.ath[i];return `<div class="slot">${MD[m]} ${x?`${x.n?esc(x.n)+'<br>':''}${tm(x.t)} <button data-a="adel" data-i="${i}">Delete</button>`:'—'}</div>`}).join('')}</div>`).join('')}</div></section>`});
   h+='</div>';
  }
  $('#app').innerHTML=h;
+ for(const[v,k]of[['m','Marathon'],['c','Cricket'],['f','Football']])document.querySelector(`nav [data-v=${v}]`).textContent=S.nm[k]||k;
  if(!document.body.classList.contains('admin'))document.querySelectorAll('.pwb').forEach(x=>x.querySelectorAll('input,select,button[data-a]').forEach(el=>el.disabled=true));
 
 }
@@ -217,10 +212,11 @@ document.addEventListener('click',e=>{
   const empty=v.every(x=>x==='');
   if(!empty&&!v.every(x=>/^\d+$/.test(x))){$('#st').textContent='Enter both scores.';return}
   if(s.some((x,i)=>x.split(',').filter(y=>y.trim()).length>(+v[i]||0))){$('#st').textContent='More scorer names than goals.';return}
-  if(k==='final'){const L=league(),g=v.map(Number);n.final=empty?null:{a:L[0].t,b:L[1].t,s:g,sa:s[0],sb:s[1],w:g[0]>g[1]?L[0].t:g[1]>g[0]?L[1].t:''}}
+  if(k.startsWith('ko-')){const id=k.slice(3),p=ko('f').find(x=>x[0]===id)[2],g=v.map(Number);if(empty)delete n.ko.f[id];else n.ko.f[id]={a:p[0],b:p[1],s:g,sa:s[0],sb:s[1],w:g[0]>g[1]?p[0]:g[1]>g[0]?p[1]:''}}
   else if(empty){delete n.m[k];delete n.sc[k]}
   else{n.m[k]=v.map(Number);n.sc[k]=s}}
- if(a==='win'){if(!n.final)return;n.final.w=b.dataset.t}
+ if(a==='kwin'){const m=n.ko[b.dataset.sp][b.dataset.k];if(!m)return;m.w=b.dataset.t}
+ if(a==='cpsave'){const x=$('#c1').value,y=$('#c2').value;if(x===y){$('#st').textContent='Choose two different teams.';return}n.cp=[x,y]}
  if(a==='madd'){const nm=$('#mn').value.trim(),t=$('#mt').value,k=$('#mk').value;
   if(!nm||!k){$('#st').textContent='Enter a name and category.';return}
   if('123'.includes(k))n.mar=n.mar.filter(m=>m.k!==k);
@@ -230,17 +226,17 @@ document.addEventListener('click',e=>{
   const empty=s.flat().every(x=>x==='');
   if(!empty&&!s.every(([r,w,o])=>/^\d+$/.test(r)&&/^([0-9]|10)$/.test(w)&&/^\d+(\.[0-5])?$/.test(o)&&+o>0)){$('#st').textContent='Enter valid runs, wickets and overs.';return}
   const d=s.map(x=>x.map(Number)),m={'0':d[0],'1':d[1]};
-  if(k==='final'){const L=cl();n.cf=empty?null:{a:L[0].t,b:L[1].t,s:m,w:d[0][0]>d[1][0]?L[0].t:d[1][0]>d[0][0]?L[1].t:''}}
-  else if(empty)delete n.cm[k];else n.cm[k]=m}
- if(a==='cwin'){if(!n.cf)return;n.cf.w=b.dataset.t}
+  const p=ko('c').find(x=>x[0]===k)[2];
+  if(empty)delete n.ko.c[k];else n.ko.c[k]={a:p[0],b:p[1],s:m,w:d[0][0]>d[1][0]?p[0]:d[1][0]>d[0][0]?p[1]:''}}
  if(a==='aadd'){const e=$('#ae').value,g=e===MARCH?'':$('#ag').value,m=$('#am').value,nm=$('#an').value.trim(),t=$('#at').value;
   if(!e||(!g&&e!==MARCH)||!m||(!nm&&!TEAM.includes(e))||!t){$('#st').textContent='Fill in all fields.';return}
   n.ath=n.ath.filter(x=>!(x.e===e&&x.g===g&&x.m===m));n.ath.push({e,g,m,n:nm,t})}
  if(a==='sadd'){const e=$('#se').value,m=$('#sm').value,nm=$('#sn').value.trim(),t=$('#st2').value;
   if(!e||!m||!nm||!t){$('#st').textContent='Fill in all fields.';return}
   n.ath=n.ath.filter(x=>!(x.e===e&&x.m===m));n.ath.push({e,g:'',m,n:nm,t})}
- if(a==='psave'){const rows=[...document.querySelectorAll('tr[data-e]')].map(tr=>[tr.dataset.e,[...tr.querySelectorAll('input')].map(i=>i.value)]),k=$('[aria-label="3 km points"]').value;
+ if(a==='psave'){const rows=[...document.querySelectorAll('tr[data-e]')].map(tr=>[tr.dataset.e,[...tr.querySelectorAll('input[type=number]')].map(i=>i.value)]),k=$('[aria-label="3 km points"]').value;
   if(!rows.every(r=>r[1].every(v=>/^\d{1,3}$/.test(v)))||!/^\d{1,3}$/.test(k)){$('#st').textContent='Enter a number in every box.';return}
+  n.nm=Object.fromEntries([...document.querySelectorAll('tr[data-e]')].map(tr=>[tr.dataset.e,tr.querySelector('.en').value.trim()]).filter(([e,v])=>v&&v!==e));
   n.pts=Object.fromEntries(rows.map(([e,v])=>[e,v.map(Number)]));n.km=+k}
  if(a==='iadd'){const[e,g]=$('#ie').value.split('|'),m=$('#im').value,nm=$('#in').value.trim(),t=$('#it').value;
   if(!e||!m||!nm||!t){$('#st').textContent='Fill in all fields.';return}
@@ -252,7 +248,7 @@ document.addEventListener('click',e=>{
  if(a==='del'){n.games.splice(+b.dataset.i,1)}
  save(n);
 });
-const clean=d=>({pts:d.pts||{},km:d.km??2,games:d.games||[],m:d.m||{},sc:d.sc||{},mar:d.mar||[],ath:d.ath||[],cm:d.cm||{},cf:d.cf||null,final:d.final||null});
+const clean=d=>({nm:d.nm||{},ko:{f:d.ko?.f||{},c:d.ko?.c||{}},cp:d.cp||null,pts:d.pts||{},km:d.km??2,games:d.games||[],m:d.m||{},sc:d.sc||{},mar:d.mar||[],ath:d.ath||[],cm:d.cm||{},cf:d.cf||null,final:d.final||null});
 render();
 const UID='trhtedGoEmbFJsTOY3xkhlU2Wgo1';
 try{
